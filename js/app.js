@@ -217,6 +217,13 @@
     pickerRoundCount: document.getElementById('picker-round-count'),
     btnPickerReset: document.getElementById('btn-picker-reset'),
     pickerHistoryChips: document.getElementById('picker-history-chips'),
+
+    // 防呆確認 Modal
+    confirmModal: document.getElementById('confirm-modal'),
+    confirmModalTitle: document.getElementById('confirm-modal-title'),
+    confirmModalDesc: document.getElementById('confirm-modal-desc'),
+    btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
+    btnConfirmOk: document.getElementById('btn-confirm-ok'),
   };
 
   let currentSession = loadCurrentSession();
@@ -225,6 +232,7 @@
   let dailyViewMode = 'rank'; // 'rank' | 'seat'
   let pendingSettlementEndISO = null;
   let expandedHistoryIds = new Set();
+  let pendingConfirmAction = null;
   const cardRefs = {};
   const pickerState = {
     drawnSeats: [],
@@ -450,6 +458,18 @@
         updateCardUI(i, -1);
       }
       showToast('已復原「全班 +1」');
+    } else if (action.type === 'reset_session') {
+      currentSession.scores = normalizeScores(action.prevScores);
+      if (action.prevStartISO) {
+        currentSession.sessionStartISO = action.prevStartISO;
+      }
+      saveCurrentSession();
+      renderAllCards();
+      showToast('已復原本堂歸零，分數已救回！');
+      if (window.SoundFX) {
+        window.SoundFX.playClassBonus();
+      }
+      return;
     }
     saveCurrentSession();
     updateHeaderSummary();
@@ -950,8 +970,49 @@
     );
   }
 
+  // 防呆確認視窗
+  function closeConfirmModal() {
+    pendingConfirmAction = null;
+    if (dom.confirmModal) {
+      dom.confirmModal.classList.add('hidden');
+    }
+  }
+
+  function openConfirmModal(options) {
+    if (!dom.confirmModal) return;
+    if (dom.confirmModalTitle) {
+      dom.confirmModalTitle.textContent = options.title || '確認操作？';
+    }
+    if (dom.confirmModalDesc) {
+      dom.confirmModalDesc.textContent = options.description || '';
+    }
+    if (dom.btnConfirmOk) {
+      dom.btnConfirmOk.textContent = options.confirmLabel || '確定';
+    }
+    pendingConfirmAction =
+      typeof options.onConfirm === 'function' ? options.onConfirm : null;
+    dom.confirmModal.classList.remove('hidden');
+    if (dom.btnConfirmCancel) {
+      window.requestAnimationFrame(function () {
+        dom.btnConfirmCancel.focus();
+      });
+    }
+  }
+
   // 事件綁定
   function bindEvents() {
+    if (dom.btnConfirmCancel) {
+      dom.btnConfirmCancel.addEventListener('click', closeConfirmModal);
+    }
+    if (dom.btnConfirmOk) {
+      dom.btnConfirmOk.addEventListener('click', function () {
+        const fn = pendingConfirmAction;
+        closeConfirmModal();
+        if (typeof fn === 'function') {
+          fn();
+        }
+      });
+    }
     if (dom.btnUndo) {
       dom.btnUndo.addEventListener('click', undoLastAction);
     }
@@ -975,20 +1036,36 @@
     if (dom.btnResetSession) {
       dom.btnResetSession.addEventListener('click', function () {
         const stats = computeStats(currentSession.scores);
-        if (
-          stats.totalPoints > 0 &&
-          !window.confirm('確定要將本堂 1～28 號的分數全部歸零嗎？')
-        ) {
+        if (stats.totalPoints <= 0) {
+          showToast('目前本堂尚未有分數，無需歸零');
           return;
         }
-        currentSession = {
-          sessionStartISO: new Date().toISOString(),
-          scores: createEmptyScores(),
-          undoStack: [],
-        };
-        saveCurrentSession();
-        renderAllCards();
-        showToast('本堂分數已歸零');
+        openConfirmModal({
+          title: '確定要將本堂分數全部歸零嗎？',
+          description:
+            '目前共有 ' +
+            stats.scoredCount +
+            ' 人得分、合計 ' +
+            stats.totalPoints +
+            ' 分。歸零後若誤按，可立即點「復原」救回。',
+          confirmLabel: '確定歸零',
+          onConfirm: function () {
+            const nextUndo = currentSession.undoStack.slice(-(MAX_UNDO - 1));
+            nextUndo.push({
+              type: 'reset_session',
+              prevScores: normalizeScores(currentSession.scores),
+              prevStartISO: currentSession.sessionStartISO,
+            });
+            currentSession = {
+              sessionStartISO: new Date().toISOString(),
+              scores: createEmptyScores(),
+              undoStack: nextUndo,
+            };
+            saveCurrentSession();
+            renderAllCards();
+            showToast('本堂分數已歸零（可點「復原」救回）');
+          },
+        });
       });
     }
 
@@ -1079,14 +1156,21 @@
     }
     if (dom.btnClearHistory) {
       dom.btnClearHistory.addEventListener('click', function () {
-        if (!window.confirm('確定要清空所有已儲存的結算紀錄嗎？此動作無法復原。')) {
-          return;
-        }
-        historyRecords = [];
-        expandedHistoryIds.clear();
-        saveHistory();
-        renderHistorySessions();
-        showToast('已清空所有歷史紀錄');
+        openConfirmModal({
+          title: '確定清空全部歷史紀錄？',
+          description:
+            '將刪除共 ' +
+            historyRecords.length +
+            ' 筆已儲存的結算紀錄，清空後無法復原。',
+          confirmLabel: '清空全部',
+          onConfirm: function () {
+            historyRecords = [];
+            expandedHistoryIds.clear();
+            saveHistory();
+            renderHistorySessions();
+            showToast('已清空所有歷史紀錄');
+          },
+        });
       });
     }
     if (dom.historySessionsList) {
@@ -1133,14 +1217,29 @@
           );
           showToast('已匯出該堂 CSV');
         } else if (action === 'delete') {
-          if (!window.confirm('確定刪除此筆結算紀錄？')) return;
-          historyRecords = historyRecords.filter(function (r) {
-            return r.id !== rec.id;
+          openConfirmModal({
+            title: '確定刪除此筆結算紀錄？',
+            description:
+              '將刪除「' +
+              (rec.label || '課堂紀錄') +
+              '」（' +
+              dateDisp +
+              ' ' +
+              startHM +
+              '～' +
+              endHM +
+              '），刪除後無法復原。',
+            confirmLabel: '確定刪除',
+            onConfirm: function () {
+              historyRecords = historyRecords.filter(function (r) {
+                return r.id !== rec.id;
+              });
+              expandedHistoryIds.delete(rec.id);
+              saveHistory();
+              renderHistorySessions();
+              showToast('已刪除該筆紀錄');
+            },
           });
-          expandedHistoryIds.delete(rec.id);
-          saveHistory();
-          renderHistorySessions();
-          showToast('已刪除該筆紀錄');
         }
       });
     }
@@ -1414,11 +1513,14 @@
       dom.historyModal,
       dom.timerFsModal,
       dom.pickerModal,
+      dom.confirmModal,
     ].forEach(function (overlay) {
       if (!overlay) return;
       overlay.addEventListener('click', function (e) {
         if (e.target === overlay) {
-          if (overlay === dom.pickerModal) {
+          if (overlay === dom.confirmModal) {
+            closeConfirmModal();
+          } else if (overlay === dom.pickerModal) {
             closePickerModal();
           } else {
             overlay.classList.add('hidden');
@@ -1441,7 +1543,12 @@
       }
 
       if (e.key === 'Escape') {
-        if (dom.pickerModal && !dom.pickerModal.classList.contains('hidden')) {
+        if (dom.confirmModal && !dom.confirmModal.classList.contains('hidden')) {
+          closeConfirmModal();
+        } else if (
+          dom.pickerModal &&
+          !dom.pickerModal.classList.contains('hidden')
+        ) {
           closePickerModal();
         } else if (
           dom.timerFsModal &&

@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"
     />
     <title>課堂即時加分系統</title>
-    <link rel="stylesheet" href="css/styles.css?v=20261126-3" />
+    <link rel="stylesheet" href="css/styles.css?v=20261126-4" />
   </head>
   <body>
     <div class="app-shell">
@@ -596,8 +596,38 @@
       </div>
     </div>
 
-    <script src="js/sound.js?v=20261126-3"></script>
-    <script src="js/clock-timer.js?v=20261126-3"></script>
-    <script src="js/app.js?v=20261126-3"></script>
+    <!-- 彈窗 5：防呆確認視窗 -->
+    <div
+      id="confirm-modal"
+      class="modal-overlay modal-overlay-top hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+    >
+      <div class="modal-dialog modal-sm">
+        <div class="modal-header">
+          <h2 id="confirm-modal-title">確認操作？</h2>
+        </div>
+        <div class="modal-body">
+          <p id="confirm-modal-desc" class="confirm-desc"></p>
+        </div>
+        <div class="modal-footer">
+          <button
+            id="btn-confirm-cancel"
+            type="button"
+            class="btn btn-secondary"
+          >
+            取消
+          </button>
+          <button id="btn-confirm-ok" type="button" class="btn btn-danger">
+            確定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/sound.js?v=20261126-4"></script>
+    <script src="js/clock-timer.js?v=20261126-4"></script>
+    <script src="js/app.js?v=20261126-4"></script>
   </body>
 </html>

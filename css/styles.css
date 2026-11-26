@@ -853,6 +853,16 @@ input {
   color: var(--primary);
 }
 
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.btn-danger:hover {
+  filter: brightness(1.08);
+}
+
 .btn-mini {
   border: 1px solid var(--border-strong);
   background: var(--surface-muted);
@@ -905,6 +915,10 @@ input {
   padding: 18px;
 }
 
+.modal-overlay-top {
+  z-index: 120;
+}
+
 .modal-dialog {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -923,6 +937,17 @@ input {
 
 .modal-md {
   max-width: 560px;
+}
+
+.modal-sm {
+  max-width: 430px;
+}
+
+.confirm-desc {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: var(--text-muted);
 }
 
 .modal-header {
