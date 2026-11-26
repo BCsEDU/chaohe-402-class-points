@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"
     />
     <title>課堂即時加分系統</title>
-    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/styles.css?v=20261126-3" />
   </head>
   <body>
     <div class="app-shell">
@@ -194,28 +194,40 @@
               class="tool-btn"
               title="全班 1～28 號各加 1 分"
             >
-              全班 +1
+              全班+1
             </button>
-            <button id="btn-history" type="button" class="tool-btn">
-              歷史紀錄
+            <button
+              id="btn-history"
+              type="button"
+              class="tool-btn"
+              title="查看各堂與今日累計紀錄"
+            >
+              紀錄
             </button>
             <button
               id="btn-sound"
               type="button"
               class="tool-btn"
               aria-pressed="true"
+              title="切換提示音效"
             >
-              音效：開
+              音效開
             </button>
-            <button id="btn-theme" type="button" class="tool-btn">
-              深色模式
+            <button
+              id="btn-theme"
+              type="button"
+              class="tool-btn"
+              title="切換深淺色主題"
+            >
+              深色
             </button>
             <button
               id="btn-reset-session"
               type="button"
               class="tool-btn tool-btn-warn"
+              title="清空本堂全部座號分數"
             >
-              本堂歸零
+              歸零
             </button>
           </div>
           <div class="primary-cta-row">
@@ -264,9 +276,6 @@
           class="student-grid"
           aria-label="1 到 28 號加分面板"
         ></div>
-        <footer class="stage-footer">
-          <span>操作提示：點按號碼卡片即可 <strong>+1 分</strong>；右上角 <strong>−</strong> 或滑鼠右鍵可 <strong>-1 分</strong>；支援 <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> 復原。</span>
-        </footer>
       </main>
     </div>
 
@@ -587,8 +596,8 @@
       </div>
     </div>
 
-    <script src="js/sound.js"></script>
-    <script src="js/clock-timer.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/sound.js?v=20261126-3"></script>
+    <script src="js/clock-timer.js?v=20261126-3"></script>
+    <script src="js/app.js?v=20261126-3"></script>
   </body>
 </html>

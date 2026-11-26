@@ -269,7 +269,8 @@
       isDark ? 'dark' : 'light'
     );
     if (dom.btnTheme) {
-      dom.btnTheme.textContent = isDark ? '淺色模式' : '深色模式';
+      dom.btnTheme.textContent = isDark ? '淺色' : '深色';
+      dom.btnTheme.title = '切換深淺色主題';
     }
     try {
       localStorage.setItem(STORAGE_THEME_KEY, isDark ? 'dark' : 'light');
@@ -287,7 +288,8 @@
   function syncSoundButton() {
     if (!dom.btnSound || !window.SoundFX) return;
     const muted = window.SoundFX.isMuted();
-    dom.btnSound.textContent = muted ? '音效：關' : '音效：開';
+    dom.btnSound.textContent = muted ? '靜音' : '音效開';
+    dom.btnSound.title = '切換提示音效';
     dom.btnSound.setAttribute('aria-pressed', String(!muted));
   }
 
@@ -1256,6 +1258,11 @@
       if (!dom.pickerModal) return;
       renderPickerModal();
       dom.pickerModal.classList.remove('hidden');
+      if (dom.btnPickerDraw) {
+        window.requestAnimationFrame(function () {
+          dom.btnPickerDraw.focus();
+        });
+      }
     }
 
     function closePickerModal() {
