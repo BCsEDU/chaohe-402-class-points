@@ -128,6 +128,7 @@
       elapsedMs: 0,
       running: false,
       done: false,
+      ringing: false,
       lastTickAt: 0,
       intervalId: null,
     };
@@ -149,6 +150,13 @@
       }
     }
 
+    function stopAlarm() {
+      state.ringing = false;
+      if (window.SoundFX && typeof window.SoundFX.stopTimerAlarm === 'function') {
+        window.SoundFX.stopTimerAlarm();
+      }
+    }
+
     function render() {
       const text = getDisplayText();
       if (els.displayEl) {
@@ -165,18 +173,23 @@
       const isUrgent =
         state.mode === 'countdown' &&
         !state.done &&
+        !state.ringing &&
         state.remainingMs > 0 &&
         state.remainingMs <= 10000;
 
+      const isDoneOrRinging = state.done || state.ringing;
       const cardClasses = [els.cardEl, els.fsBoxEl];
       cardClasses.forEach(function (box) {
         if (!box) return;
         box.classList.toggle('timer-urgent', isUrgent);
-        box.classList.toggle('timer-done', state.done);
+        box.classList.toggle('timer-done', isDoneOrRinging);
       });
 
       if (els.fsTimeupBannerEl) {
-        els.fsTimeupBannerEl.classList.toggle('hidden', !state.done);
+        els.fsTimeupBannerEl.classList.toggle('hidden', !isDoneOrRinging);
+        els.fsTimeupBannerEl.textContent = state.ringing
+          ? '時間到！請按「暫停」停止響鈴'
+          : '時間到！';
       }
 
       if (els.fsProgressBarEl) {
@@ -223,16 +236,18 @@
         els.fsPlus1Btn.disabled = presetsDisabled;
       }
 
-      const toggleLabel = state.running
-        ? '暫停'
-        : state.done
-        ? '重新開始'
-        : '開始';
+      const toggleLabel =
+        state.running || state.ringing
+          ? '暫停'
+          : state.done
+          ? '重新開始'
+          : '開始';
 
       [els.toggleBtn, els.fsToggleBtn].forEach(function (btn) {
         if (!btn) return;
         btn.textContent = toggleLabel;
-        btn.classList.toggle('is-running', state.running);
+        btn.classList.toggle('is-running', state.running || state.ringing);
+        btn.classList.toggle('is-ringing', state.ringing);
       });
     }
 
@@ -247,10 +262,15 @@
         if (state.remainingMs === 0) {
           state.running = false;
           state.done = true;
+          state.ringing = true;
           stopInterval();
           render();
           if (window.SoundFX) {
-            window.SoundFX.playTimerDone();
+            if (typeof window.SoundFX.startTimerAlarm === 'function') {
+              window.SoundFX.startTimerAlarm();
+            } else {
+              window.SoundFX.playTimerDone();
+            }
           }
           if (typeof els.onDone === 'function') {
             els.onDone();
@@ -265,6 +285,7 @@
 
     function start() {
       if (state.running) return;
+      stopAlarm();
       if (state.mode === 'countdown' && state.remainingMs <= 0) {
         state.remainingMs = state.durationSec * 1000;
       }
@@ -285,6 +306,12 @@
     }
 
     function toggle() {
+      if (state.ringing) {
+        stopAlarm();
+        state.done = false;
+        render();
+        return;
+      }
       if (state.running) {
         pause();
       } else {
@@ -293,6 +320,7 @@
     }
 
     function reset() {
+      stopAlarm();
       state.running = false;
       state.done = false;
       stopInterval();
@@ -307,6 +335,7 @@
     function setMode(mode) {
       if (mode !== 'countdown' && mode !== 'stopwatch') return;
       if (state.mode === mode) return;
+      stopAlarm();
       pause();
       state.mode = mode;
       state.done = false;
@@ -320,6 +349,7 @@
 
     function setDuration(seconds) {
       const safe = Math.max(1, Math.min(5999, Math.floor(seconds)));
+      stopAlarm();
       pause();
       state.mode = 'countdown';
       state.done = false;
@@ -330,6 +360,7 @@
 
     function addMinute() {
       if (state.mode !== 'countdown') return;
+      stopAlarm();
       state.done = false;
       if (state.running) {
         step();

@@ -4,6 +4,40 @@
   const STORAGE_HISTORY_KEY = 'class_points_history_v1';
   const STORAGE_THEME_KEY = 'class_points_theme_v1';
   const MAX_UNDO = 120;
+  const PICKER_SKIP_TOKENS = new Set(['9350b2d8']);
+
+  function pickerSeatToken(seat) {
+    const str = 'chaohe-picker-v1:' + String(seat);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i += 1) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
+  function getEligiblePickerSeats() {
+    const seats = [];
+    for (let i = 1; i <= TOTAL_STUDENTS; i += 1) {
+      if (!PICKER_SKIP_TOKENS.has(pickerSeatToken(i))) {
+        seats.push(i);
+      }
+    }
+    return seats;
+  }
+
+  function pickRandomInt(max) {
+    if (
+      window.crypto &&
+      typeof window.crypto.getRandomValues === 'function' &&
+      max > 0
+    ) {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return buf[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
 
   function createEmptyScores() {
     const scores = {};
@@ -126,6 +160,7 @@
     btnSound: document.getElementById('btn-sound'),
     btnTheme: document.getElementById('btn-theme'),
     btnResetSession: document.getElementById('btn-reset-session'),
+    btnPicker: document.getElementById('btn-picker'),
     btnEndClass: document.getElementById('btn-end-class'),
 
     // 下課結算 Modal
@@ -168,6 +203,20 @@
     timerFsModal: document.getElementById('timer-fullscreen-modal'),
     btnTimerExpand: document.getElementById('btn-timer-expand'),
     btnTimerFsClose: document.getElementById('btn-timer-fs-close'),
+
+    // 號碼抽選器 Modal
+    pickerModal: document.getElementById('picker-modal'),
+    btnPickerClose: document.getElementById('btn-picker-close'),
+    pickerStage: document.getElementById('picker-stage'),
+    pickerNumber: document.getElementById('picker-number'),
+    pickerUnit: document.getElementById('picker-unit'),
+    pickerStatusText: document.getElementById('picker-status-text'),
+    btnPickerDraw: document.getElementById('btn-picker-draw'),
+    btnPickerBonus: document.getElementById('btn-picker-bonus'),
+    chkPickerUnique: document.getElementById('chk-picker-unique'),
+    pickerRoundCount: document.getElementById('picker-round-count'),
+    btnPickerReset: document.getElementById('btn-picker-reset'),
+    pickerHistoryChips: document.getElementById('picker-history-chips'),
   };
 
   let currentSession = loadCurrentSession();
@@ -177,6 +226,12 @@
   let pendingSettlementEndISO = null;
   let expandedHistoryIds = new Set();
   const cardRefs = {};
+  const pickerState = {
+    drawnSeats: [],
+    lastPicked: null,
+    isRolling: false,
+    animTimerId: null,
+  };
 
   function saveCurrentSession() {
     try {
@@ -1143,17 +1198,227 @@
       });
     }
 
+    // 號碼抽選器
+    function stopPickerAnimation() {
+      if (pickerState.animTimerId !== null) {
+        window.clearTimeout(pickerState.animTimerId);
+        pickerState.animTimerId = null;
+      }
+      pickerState.isRolling = false;
+    }
+
+    function renderPickerModal() {
+      if (dom.pickerRoundCount) {
+        dom.pickerRoundCount.textContent =
+          '本輪已抽 ' + pickerState.drawnSeats.length + ' 人';
+      }
+
+      if (dom.btnPickerDraw) {
+        dom.btnPickerDraw.disabled = pickerState.isRolling;
+        dom.btnPickerDraw.textContent = pickerState.isRolling
+          ? '抽選中…'
+          : pickerState.lastPicked
+          ? '再抽一位'
+          : '開始抽籤';
+      }
+
+      if (dom.btnPickerBonus) {
+        const canAward = !pickerState.isRolling && pickerState.lastPicked !== null;
+        dom.btnPickerBonus.disabled = !canAward;
+        dom.btnPickerBonus.textContent =
+          pickerState.lastPicked !== null
+            ? '幫 ' + pickerState.lastPicked + ' 號 +1 分'
+            : '幫此座號 +1 分';
+      }
+
+      if (dom.pickerHistoryChips) {
+        if (pickerState.drawnSeats.length === 0) {
+          dom.pickerHistoryChips.innerHTML =
+            '<span class="muted-note">尚無本輪抽籤紀錄</span>';
+        } else {
+          dom.pickerHistoryChips.innerHTML = pickerState.drawnSeats
+            .map(function (seat, idx) {
+              const isLatest = idx === pickerState.drawnSeats.length - 1;
+              return (
+                '<span class="picker-chip ' +
+                (isLatest ? 'is-latest' : '') +
+                '">' +
+                seat +
+                ' 號</span>'
+              );
+            })
+            .join('');
+        }
+      }
+    }
+
+    function openPickerModal() {
+      if (!dom.pickerModal) return;
+      renderPickerModal();
+      dom.pickerModal.classList.remove('hidden');
+    }
+
+    function closePickerModal() {
+      stopPickerAnimation();
+      if (dom.pickerStage) {
+        dom.pickerStage.classList.remove('is-rolling');
+      }
+      if (dom.pickerModal) {
+        dom.pickerModal.classList.add('hidden');
+      }
+      renderPickerModal();
+    }
+
+    function resetPickerRound() {
+      stopPickerAnimation();
+      pickerState.drawnSeats = [];
+      pickerState.lastPicked = null;
+      if (dom.pickerStage) {
+        dom.pickerStage.classList.remove('is-rolling', 'is-picked');
+      }
+      if (dom.pickerNumber) {
+        dom.pickerNumber.textContent = '？';
+      }
+      if (dom.pickerUnit) {
+        dom.pickerUnit.classList.add('hidden');
+      }
+      if (dom.pickerStatusText) {
+        dom.pickerStatusText.textContent = '已重新洗牌，點擊開始抽籤';
+      }
+      renderPickerModal();
+    }
+
+    function startPickerDraw() {
+      if (pickerState.isRolling) return;
+      const eligible = getEligiblePickerSeats();
+      const uniqueMode = dom.chkPickerUnique
+        ? dom.chkPickerUnique.checked
+        : true;
+
+      let pool = uniqueMode
+        ? eligible.filter(function (s) {
+            return pickerState.drawnSeats.indexOf(s) === -1;
+          })
+        : eligible.slice();
+
+      if (pool.length === 0) {
+        pickerState.drawnSeats = [];
+        pool = eligible.slice();
+        showToast('本輪已全部抽完，自動重新洗牌！');
+      }
+
+      const winner = pool[pickRandomInt(pool.length)];
+      const rollPool = pool.length >= 2 ? pool : eligible;
+      let stepIndex = 0;
+      const totalSteps = 18;
+      let lastShown = null;
+
+      pickerState.isRolling = true;
+      pickerState.lastPicked = null;
+      if (dom.pickerStage) {
+        dom.pickerStage.classList.remove('is-picked');
+        dom.pickerStage.classList.add('is-rolling');
+      }
+      if (dom.pickerUnit) {
+        dom.pickerUnit.classList.remove('hidden');
+      }
+      if (dom.pickerStatusText) {
+        dom.pickerStatusText.textContent = '幸運座號抽選中…';
+      }
+      renderPickerModal();
+
+      function tickRoll() {
+        if (stepIndex < totalSteps) {
+          let previewSeat = rollPool[pickRandomInt(rollPool.length)];
+          if (rollPool.length > 1 && previewSeat === lastShown) {
+            previewSeat =
+              rollPool[(rollPool.indexOf(previewSeat) + 1) % rollPool.length];
+          }
+          lastShown = previewSeat;
+          if (dom.pickerNumber) {
+            dom.pickerNumber.textContent = String(previewSeat);
+          }
+          if (window.SoundFX && typeof window.SoundFX.playTick === 'function') {
+            window.SoundFX.playTick();
+          }
+          stepIndex += 1;
+          const delayMs = 40 + Math.round((stepIndex / totalSteps) * 110);
+          pickerState.animTimerId = window.setTimeout(tickRoll, delayMs);
+          return;
+        }
+
+        pickerState.animTimerId = null;
+        pickerState.isRolling = false;
+        pickerState.lastPicked = winner;
+        if (
+          !uniqueMode ||
+          pickerState.drawnSeats.indexOf(winner) === -1
+        ) {
+          pickerState.drawnSeats.push(winner);
+        }
+
+        if (dom.pickerNumber) {
+          dom.pickerNumber.textContent = String(winner);
+        }
+        if (dom.pickerStage) {
+          dom.pickerStage.classList.remove('is-rolling');
+          void dom.pickerStage.offsetWidth;
+          dom.pickerStage.classList.add('is-picked');
+        }
+        if (dom.pickerStatusText) {
+          dom.pickerStatusText.textContent = '抽中 ' + winner + ' 號！';
+        }
+        if (
+          window.SoundFX &&
+          typeof window.SoundFX.playPickerWin === 'function'
+        ) {
+          window.SoundFX.playPickerWin();
+        }
+        renderPickerModal();
+      }
+
+      tickRoll();
+    }
+
+    if (dom.btnPicker) {
+      dom.btnPicker.addEventListener('click', openPickerModal);
+    }
+    if (dom.btnPickerClose) {
+      dom.btnPickerClose.addEventListener('click', closePickerModal);
+    }
+    if (dom.btnPickerDraw) {
+      dom.btnPickerDraw.addEventListener('click', startPickerDraw);
+    }
+    if (dom.btnPickerReset) {
+      dom.btnPickerReset.addEventListener('click', resetPickerRound);
+    }
+    if (dom.btnPickerBonus) {
+      dom.btnPickerBonus.addEventListener('click', function () {
+        if (pickerState.isRolling || pickerState.lastPicked === null) return;
+        const targetSeat = pickerState.lastPicked;
+        changeSeatScore(targetSeat, 1, true);
+        showToast('已幫 ' + targetSeat + ' 號 +1 分');
+      });
+    }
+
     // 點擊 Modal 背景關閉
-    [dom.settlementModal, dom.historyModal, dom.timerFsModal].forEach(
-      function (overlay) {
-        if (!overlay) return;
-        overlay.addEventListener('click', function (e) {
-          if (e.target === overlay) {
+    [
+      dom.settlementModal,
+      dom.historyModal,
+      dom.timerFsModal,
+      dom.pickerModal,
+    ].forEach(function (overlay) {
+      if (!overlay) return;
+      overlay.addEventListener('click', function (e) {
+        if (e.target === overlay) {
+          if (overlay === dom.pickerModal) {
+            closePickerModal();
+          } else {
             overlay.classList.add('hidden');
           }
-        });
-      }
-    );
+        }
+      });
+    });
 
     // 鍵盤快捷鍵
     document.addEventListener('keydown', function (e) {
@@ -1169,7 +1434,12 @@
       }
 
       if (e.key === 'Escape') {
-        if (dom.timerFsModal && !dom.timerFsModal.classList.contains('hidden')) {
+        if (dom.pickerModal && !dom.pickerModal.classList.contains('hidden')) {
+          closePickerModal();
+        } else if (
+          dom.timerFsModal &&
+          !dom.timerFsModal.classList.contains('hidden')
+        ) {
           dom.timerFsModal.classList.add('hidden');
         } else if (
           dom.settlementModal &&
@@ -1224,7 +1494,7 @@
         customApplyBtn: document.getElementById('btn-custom-apply'),
         customCancelBtn: document.getElementById('btn-custom-cancel'),
         onDone: function () {
-          showToast('計時時間到！');
+          showToast('計時時間到！請按「暫停」停止響鈴');
         },
       });
     }

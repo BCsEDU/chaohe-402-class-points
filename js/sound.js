@@ -4,6 +4,7 @@
 
   let audioCtx = null;
   let muted = false;
+  let alarmIntervalId = null;
 
   try {
     muted = localStorage.getItem(STORAGE_MUTE_KEY) === '1';
@@ -102,8 +103,43 @@
       try {
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach(function (hz, i) {
-          playTone(hz, i * 0.16, 0.42, 'sine', 0.18);
+          playTone(hz, i * 0.14, 0.44, 'triangle', 0.22);
+          playTone(hz * 2, i * 0.14, 0.26, 'sine', 0.08);
         });
+      } catch (err) {}
+    },
+
+    startTimerAlarm: function () {
+      this.stopTimerAlarm();
+      this.playTimerDone();
+      const self = this;
+      alarmIntervalId = window.setInterval(function () {
+        self.playTimerDone();
+      }, 1450);
+    },
+
+    stopTimerAlarm: function () {
+      if (alarmIntervalId !== null) {
+        window.clearInterval(alarmIntervalId);
+        alarmIntervalId = null;
+      }
+    },
+
+    isAlarmRinging: function () {
+      return alarmIntervalId !== null;
+    },
+
+    playTick: function () {
+      try {
+        playTone(820, 0, 0.04, 'triangle', 0.07);
+      } catch (err) {}
+    },
+
+    playPickerWin: function () {
+      try {
+        playTone(587.33, 0, 0.16, 'triangle', 0.16);
+        playTone(880, 0.09, 0.2, 'triangle', 0.17);
+        playTone(1174.66, 0.18, 0.36, 'triangle', 0.18);
       } catch (err) {}
     },
 

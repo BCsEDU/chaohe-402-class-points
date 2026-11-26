@@ -218,21 +218,42 @@
               本堂歸零
             </button>
           </div>
-          <button id="btn-end-class" type="button" class="btn-end-class">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 11l3 3L22 4" />
-              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-            </svg>
-            下課結算
-          </button>
+          <div class="primary-cta-row">
+            <button id="btn-picker" type="button" class="btn-picker-open">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none" />
+                <circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
+                <circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none" />
+                <circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none" />
+              </svg>
+              號碼抽選
+            </button>
+            <button id="btn-end-class" type="button" class="btn-end-class">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 11l3 3L22 4" />
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+              </svg>
+              下課結算
+            </button>
+          </div>
         </section>
       </header>
 
@@ -491,6 +512,77 @@
               重設
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 彈窗 4：課堂號碼抽選 -->
+    <div
+      id="picker-modal"
+      class="modal-overlay hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="picker-modal-title"
+    >
+      <div class="modal-dialog modal-md">
+        <div class="modal-header">
+          <div>
+            <h2 id="picker-modal-title">課堂號碼抽選</h2>
+            <p class="modal-subtitle">隨機抽出幸運座號，可直接加分鼓勵</p>
+          </div>
+          <button
+            id="btn-picker-close"
+            type="button"
+            class="modal-close"
+            aria-label="關閉視窗"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div id="picker-stage" class="picker-stage">
+            <div class="picker-number-row">
+              <span id="picker-number" class="picker-number">？</span>
+              <span id="picker-unit" class="picker-unit hidden">號</span>
+            </div>
+            <div id="picker-status-text" class="picker-status-text">
+              點擊下方按鈕開始抽籤
+            </div>
+          </div>
+
+          <div class="picker-actions">
+            <button
+              id="btn-picker-draw"
+              type="button"
+              class="btn btn-primary btn-lg"
+            >
+              開始抽籤
+            </button>
+            <button
+              id="btn-picker-bonus"
+              type="button"
+              class="btn btn-secondary btn-lg"
+              disabled
+            >
+              幫此座號 +1 分
+            </button>
+          </div>
+
+          <div class="picker-options-row">
+            <label class="checkbox-inline picker-unique-toggle">
+              <input id="chk-picker-unique" type="checkbox" checked />
+              <span>不重複抽籤</span>
+            </label>
+            <div class="picker-round-tools">
+              <span id="picker-round-count" class="muted-note">本輪已抽 0 人</span>
+              <button id="btn-picker-reset" type="button" class="btn-mini">
+                重新洗牌
+              </button>
+            </div>
+          </div>
+
+          <div id="picker-history-chips" class="picker-chips"></div>
         </div>
       </div>
     </div>
