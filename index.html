@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"
+    />
+    <title>課堂即時加分系統</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="top-bar">
+        <!-- 左側：標題與本堂摘要 -->
+        <section class="panel brand-panel" aria-label="課堂摘要">
+          <div class="brand-head">
+            <span class="brand-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 3l2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 15.24l-4.8 2.52.92-5.34L4.24 8.64l5.36-.78L12 3z" />
+              </svg>
+            </span>
+            <div>
+              <h1 class="brand-title">課堂即時加分</h1>
+              <p class="brand-sub">
+                <span id="session-start-time">開始 --:--</span>
+                <span class="dot-sep" aria-hidden="true">·</span>
+                <span>1 ～ 28 號</span>
+              </p>
+            </div>
+          </div>
+          <div class="summary-badges">
+            <div class="stat-pill">
+              <span class="stat-pill-label">本堂總分</span>
+              <strong id="summary-total-points" class="stat-pill-val">0</strong>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-pill-label">得分人數</span>
+              <strong id="summary-scored-count" class="stat-pill-val">0 / 28</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- 中左：台灣時區即時時鐘 -->
+        <section class="panel clock-card" aria-label="台灣即時時鐘">
+          <div class="widget-top-row">
+            <span class="tz-badge">台灣時間 UTC+8</span>
+            <span id="clock-date" class="clock-date">----/--/--（-）</span>
+          </div>
+          <div id="clock-time" class="clock-time" aria-live="off">--:--:--</div>
+        </section>
+
+        <!-- 中右：課堂計時器 -->
+        <section id="timer-card" class="panel timer-card" aria-label="課堂計時器">
+          <div class="timer-left">
+            <div class="timer-mode-group" role="group" aria-label="計時模式">
+              <button
+                id="btn-mode-countdown"
+                type="button"
+                class="seg-btn active"
+                aria-pressed="true"
+              >
+                倒數
+              </button>
+              <button
+                id="btn-mode-stopwatch"
+                type="button"
+                class="seg-btn"
+                aria-pressed="false"
+              >
+                正數
+              </button>
+            </div>
+            <div class="timer-display-wrap">
+              <button
+                id="timer-display"
+                type="button"
+                class="timer-display-btn"
+                title="倒數模式下可點擊自訂時間"
+              >
+                05:00
+              </button>
+              <!-- 自訂時間小彈窗 -->
+              <div
+                id="timer-custom-popover"
+                class="timer-custom-popover hidden"
+                role="dialog"
+                aria-label="自訂倒數時間"
+              >
+                <div class="custom-time-title">設定倒數時間</div>
+                <div class="custom-time-inputs">
+                  <label class="custom-field">
+                    <input
+                      id="input-custom-min"
+                      type="number"
+                      min="0"
+                      max="99"
+                      value="5"
+                      aria-label="分鐘"
+                    />
+                    <span>分</span>
+                  </label>
+                  <label class="custom-field">
+                    <input
+                      id="input-custom-sec"
+                      type="number"
+                      min="0"
+                      max="59"
+                      value="0"
+                      aria-label="秒鐘"
+                    />
+                    <span>秒</span>
+                  </label>
+                </div>
+                <div class="custom-time-actions">
+                  <button id="btn-custom-cancel" type="button" class="btn-mini">
+                    取消
+                  </button>
+                  <button
+                    id="btn-custom-apply"
+                    type="button"
+                    class="btn-mini btn-mini-primary"
+                  >
+                    套用
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="timer-right">
+            <div class="timer-presets">
+              <button type="button" class="preset-btn" data-timer-preset="60">
+                1分
+              </button>
+              <button type="button" class="preset-btn" data-timer-preset="180">
+                3分
+              </button>
+              <button type="button" class="preset-btn" data-timer-preset="300">
+                5分
+              </button>
+              <button type="button" class="preset-btn" data-timer-preset="600">
+                10分
+              </button>
+              <button id="btn-timer-plus1" type="button" class="preset-btn preset-add">
+                +1分
+              </button>
+            </div>
+            <div class="timer-controls">
+              <button
+                id="btn-timer-toggle"
+                type="button"
+                class="timer-ctrl-btn timer-ctrl-primary"
+              >
+                開始
+              </button>
+              <button id="btn-timer-reset" type="button" class="timer-ctrl-btn">
+                重設
+              </button>
+              <button
+                id="btn-timer-expand"
+                type="button"
+                class="timer-ctrl-btn"
+                title="大字投影模式"
+              >
+                放大
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右側：課堂操作列 -->
+        <section class="panel toolbar-actions" aria-label="課堂功能按鈕">
+          <div class="tool-grid">
+            <button
+              id="btn-undo"
+              type="button"
+              class="tool-btn"
+              disabled
+              title="復原上一步 (Ctrl/Cmd + Z)"
+            >
+              復原
+            </button>
+            <button
+              id="btn-class-plus1"
+              type="button"
+              class="tool-btn"
+              title="全班 1～28 號各加 1 分"
+            >
+              全班 +1
+            </button>
+            <button id="btn-history" type="button" class="tool-btn">
+              歷史紀錄
+            </button>
+            <button
+              id="btn-sound"
+              type="button"
+              class="tool-btn"
+              aria-pressed="true"
+            >
+              音效：開
+            </button>
+            <button id="btn-theme" type="button" class="tool-btn">
+              深色模式
+            </button>
+            <button
+              id="btn-reset-session"
+              type="button"
+              class="tool-btn tool-btn-warn"
+            >
+              本堂歸零
+            </button>
+          </div>
+          <button id="btn-end-class" type="button" class="btn-end-class">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+            下課結算
+          </button>
+        </section>
+      </header>
+
+      <!-- 主區域：1～28 號網格 -->
+      <main class="main-stage">
+        <div
+          id="student-grid"
+          class="student-grid"
+          aria-label="1 到 28 號加分面板"
+        ></div>
+        <footer class="stage-footer">
+          <span>操作提示：點按號碼卡片即可 <strong>+1 分</strong>；右上角 <strong>−</strong> 或滑鼠右鍵可 <strong>-1 分</strong>；支援 <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> 復原。</span>
+        </footer>
+      </main>
+    </div>
+
+    <!-- 提示訊息 Toast -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- 彈窗 1：下課結算 -->
+    <div
+      id="settlement-modal"
+      class="modal-overlay hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settlement-modal-title"
+    >
+      <div class="modal-dialog modal-lg">
+        <div class="modal-header">
+          <div>
+            <h2 id="settlement-modal-title">下課結算報告</h2>
+            <p id="settle-time-range" class="modal-subtitle">--</p>
+          </div>
+          <button
+            id="btn-settlement-close"
+            type="button"
+            class="modal-close"
+            aria-label="關閉視窗"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="label-picker-row">
+            <div id="subject-chips" class="subject-chips" aria-label="快速選擇科目">
+              <button type="button" class="chip-btn" data-subject="國語">國語</button>
+              <button type="button" class="chip-btn" data-subject="數學">數學</button>
+              <button type="button" class="chip-btn" data-subject="自然">自然</button>
+              <button type="button" class="chip-btn" data-subject="社會">社會</button>
+              <button type="button" class="chip-btn" data-subject="綜合">綜合</button>
+              <button type="button" class="chip-btn" data-subject="彈性">彈性</button>
+            </div>
+            <input
+              id="input-session-label"
+              type="text"
+              class="text-input"
+              maxlength="40"
+              placeholder="堂次或科目（選填，例：數學第3節）"
+              aria-label="堂次或科目名稱"
+            />
+          </div>
+
+          <div class="settle-stats">
+            <div class="settle-stat-card">
+              <span class="settle-stat-label">得分人數</span>
+              <strong id="settle-scored-count" class="settle-stat-value">0 / 28 人</strong>
+            </div>
+            <div class="settle-stat-card">
+              <span class="settle-stat-label">本堂總加分</span>
+              <strong id="settle-total-points" class="settle-stat-value">0 分</strong>
+            </div>
+            <div class="settle-stat-card">
+              <span class="settle-stat-label">最高分座號</span>
+              <strong id="settle-mvp" class="settle-stat-value">—</strong>
+            </div>
+          </div>
+
+          <div class="view-switch-bar">
+            <div class="seg-group" role="group" aria-label="結算列表排序方式">
+              <button
+                id="btn-settle-view-rank"
+                type="button"
+                class="seg-btn active"
+              >
+                依得分排行
+              </button>
+              <button id="btn-settle-view-seat" type="button" class="seg-btn">
+                依座號 1～28
+              </button>
+            </div>
+            <div class="export-inline-btns">
+              <button id="btn-settle-copy" type="button" class="btn btn-secondary">
+                複製純文字
+              </button>
+              <button id="btn-settle-csv" type="button" class="btn btn-secondary">
+                匯出 CSV
+              </button>
+            </div>
+          </div>
+
+          <div id="settle-list" class="settle-list"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-settle-back" type="button" class="btn btn-secondary">
+            返回繼續加分
+          </button>
+          <button id="btn-settle-save" type="button" class="btn btn-primary">
+            儲存並開始下一堂
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 彈窗 2：歷史紀錄與今日累計 -->
+    <div
+      id="history-modal"
+      class="modal-overlay hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="history-modal-title"
+    >
+      <div class="modal-dialog modal-lg">
+        <div class="modal-header">
+          <div>
+            <h2 id="history-modal-title">歷史紀錄與今日累計</h2>
+            <p class="modal-subtitle">資料儲存於本機瀏覽器，支援匯出與複製</p>
+          </div>
+          <button
+            id="btn-history-close"
+            type="button"
+            class="modal-close"
+            aria-label="關閉視窗"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="modal-tabs">
+          <button id="btn-tab-sessions" type="button" class="tab-btn active">
+            各堂結算紀錄
+          </button>
+          <button id="btn-tab-daily" type="button" class="tab-btn">
+            今日累計總分
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- 分頁 1：各堂結算紀錄 -->
+          <div id="panel-history-sessions">
+            <div class="history-top-bar">
+              <span id="history-count-text" class="muted-note">共 0 筆紀錄</span>
+              <button
+                id="btn-clear-history"
+                type="button"
+                class="btn-mini btn-mini-danger"
+              >
+                清空全部紀錄
+              </button>
+            </div>
+            <div id="history-sessions-list" class="history-list"></div>
+          </div>
+
+          <!-- 分頁 2：今日累計總分 -->
+          <div id="panel-history-daily" class="hidden">
+            <div class="daily-controls-bar">
+              <div>
+                <strong id="daily-date-label">今日累計</strong>
+                <label class="checkbox-inline">
+                  <input id="chk-include-current" type="checkbox" checked />
+                  <span>包含進行中本堂分數</span>
+                </label>
+              </div>
+              <div class="daily-actions">
+                <div class="seg-group" role="group" aria-label="今日累計排序方式">
+                  <button
+                    id="btn-daily-view-rank"
+                    type="button"
+                    class="seg-btn active"
+                  >
+                    依總分排行
+                  </button>
+                  <button id="btn-daily-view-seat" type="button" class="seg-btn">
+                    依座號 1～28
+                  </button>
+                </div>
+                <button id="btn-daily-copy" type="button" class="btn btn-secondary">
+                  複製純文字
+                </button>
+                <button id="btn-daily-csv" type="button" class="btn btn-secondary">
+                  匯出 CSV
+                </button>
+              </div>
+            </div>
+            <div id="daily-summary-stats" class="daily-summary-line"></div>
+            <div id="daily-score-list" class="settle-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 彈窗 3：計時器大字投影 -->
+    <div
+      id="timer-fullscreen-modal"
+      class="modal-overlay hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="計時器大字投影"
+    >
+      <div id="timer-fs-box" class="timer-fs-box">
+        <div class="timer-fs-header">
+          <span id="timer-fs-mode-badge" class="tz-badge">倒數計時</span>
+          <button
+            id="btn-timer-fs-close"
+            type="button"
+            class="btn btn-secondary"
+          >
+            關閉放大 (Esc)
+          </button>
+        </div>
+
+        <div class="timer-fs-center">
+          <div id="timer-fs-display" class="timer-fs-display">05:00</div>
+          <div class="timer-fs-progress-track">
+            <div id="timer-fs-progress-bar" class="timer-fs-progress-bar"></div>
+          </div>
+          <div id="timer-fs-timeup-banner" class="timeup-banner hidden">
+            時間到！
+          </div>
+        </div>
+
+        <div class="timer-fs-footer">
+          <div class="timer-fs-presets">
+            <button type="button" class="btn btn-secondary" data-fs-preset="60">
+              1 分鐘
+            </button>
+            <button type="button" class="btn btn-secondary" data-fs-preset="180">
+              3 分鐘
+            </button>
+            <button type="button" class="btn btn-secondary" data-fs-preset="300">
+              5 分鐘
+            </button>
+            <button type="button" class="btn btn-secondary" data-fs-preset="600">
+              10 分鐘
+            </button>
+            <button id="btn-fs-plus1" type="button" class="btn btn-secondary">
+              +1 分鐘
+            </button>
+          </div>
+          <div class="timer-fs-actions">
+            <button id="btn-fs-toggle" type="button" class="btn btn-primary btn-lg">
+              開始
+            </button>
+            <button id="btn-fs-reset" type="button" class="btn btn-secondary btn-lg">
+              重設
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/sound.js"></script>
+    <script src="js/clock-timer.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
